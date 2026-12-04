@@ -1,0 +1,168 @@
+services:
+  # ==========================================
+  # 後端靶機 1：DVWA (傳統 PHP + MariaDB 漏洞網站)
+  # 內網 IP: 172.28.0.31 (Port 80)
+  # ==========================================
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    container_name: target-dvwa
+    hostname: target-dvwa
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      cyber-net:
+        ipv4_address: 172.28.0.31
+    ports:
+      - "127.0.0.1:8031:80"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+          pids: 100
+
+  # ==========================================
+  # 後端靶機 2：OWASP Juice Shop (現代 Node.js + REST API 漏洞網站)
+  # 內網 IP: 172.28.0.32 (Port 3000)
+  # ==========================================
+  juiceshop:
+    image: bkimminich/juice-shop:latest
+    container_name: target-juiceshop
+    hostname: target-juiceshop
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      cyber-net:
+        ipv4_address: 172.28.0.32
+    ports:
+      - "127.0.0.1:8032:3000"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+          pids: 100
+
+  # ==========================================
+  # 防禦層：Nginx + OWASP ModSecurity CRS (WAF)
+  # 內網 IP: 172.28.0.20
+  #   - Port 8080 -> 保護 DVWA (172.28.0.31:80)
+  #   - Port 8081 -> 保護 Juice Shop (172.28.0.32:3000)
+  # ==========================================
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    container_name: waf-modsec
+    hostname: waf-modsec
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - PORT=8080
+      - PARANOIA=1
+      - ANOMALY_INBOUND=5
+      - ANOMALY_OUTBOUND=4
+      - BACKEND=http://172.28.0.31:80
+      - MODSEC_RULE_ENGINE=On
+      - LOGLEVEL=warn
+    volumes:
+      - ./waf/custom-sites.conf:/etc/nginx/conf.d/custom-sites.conf:ro
+      - ./waf/crs-custom.conf:/etc/modsecurity.d/owasp-crs/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+    networks:
+      cyber-net:
+        ipv4_address: 172.28.0.20
+    ports:
+      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:8082:8081"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+          pids: 150
+    depends_on:
+      - dvwa
+      - juiceshop
+
+  # ==========================================
+  # 測試節點群 (bot-1 ~ bot-3)
+  # 內網 IP: 172.28.0.11 ~ 172.28.0.13
+  # 權限收斂：
+  #   - 移除所有 cap_add (無 NET_ADMIN / NET_RAW)
+  #   - 啟用 no-new-privileges:true
+  #   - 使用非 root 使用者 (tester) 執行
+  #   - 唯讀掛載 ./attacks:/home/tester/attacks:ro
+  # ==========================================
+  bot-1:
+    build:
+      context: ./attacker
+    image: cyber-lab/attacker:latest
+    container_name: bot-1
+    hostname: bot-1
+    tty: true
+    stdin_open: true
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./attacks:/home/tester/attacks:ro
+    networks:
+      cyber-net:
+        ipv4_address: 172.28.0.11
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+          pids: 100
+
+  bot-2:
+    image: cyber-lab/attacker:latest
+    container_name: bot-2
+    hostname: bot-2
+    tty: true
+    stdin_open: true
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./attacks:/home/tester/attacks:ro
+    networks:
+      cyber-net:
+        ipv4_address: 172.28.0.12
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+          pids: 100
+    depends_on:
+      - bot-1
+
+  bot-3:
+    image: cyber-lab/attacker:latest
+    container_name: bot-3
+    hostname: bot-3
+    tty: true
+    stdin_open: true
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./attacks:/home/tester/attacks:ro
+    networks:
+      cyber-net:
+        ipv4_address: 172.28.0.13
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+          pids: 100
+    depends_on:
+      - bot-1
+
+networks:
+  cyber-net:
+    name: cyber-net
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
