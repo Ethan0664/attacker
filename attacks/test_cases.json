@@ -1,0 +1,157 @@
+[
+  {
+    "id": "BENIGN-01",
+    "category": "benign",
+    "target": "dvwa",
+    "name": "DVWA 正常登入頁面存取",
+    "method": "GET",
+    "path": "/login.php",
+    "expected": "allow"
+  },
+  {
+    "id": "BENIGN-02",
+    "category": "benign",
+    "target": "juiceshop",
+    "name": "Juice Shop 正常產品搜尋 API",
+    "method": "GET",
+    "path": "/rest/products/search",
+    "params": {
+      "q": "apple"
+    },
+    "expected": "allow"
+  },
+  {
+    "id": "BENIGN-03",
+    "category": "benign",
+    "target": "juiceshop",
+    "name": "Juice Shop 正常 JSON API 請求",
+    "method": "POST",
+    "path": "/rest/user/login",
+    "json": {
+      "email": "test@example.com",
+      "password": "NormalPassword123"
+    },
+    "expected": "allow"
+  },
+  {
+    "id": "SQLI-01",
+    "category": "sqli",
+    "target": "dvwa",
+    "name": "DVWA 基本單引號布林 SQLi",
+    "method": "GET",
+    "path": "/vulnerabilities/sqli/",
+    "params": {
+      "id": "1' OR '1'='1",
+      "Submit": "Submit"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "SQLI-02",
+    "category": "sqli",
+    "target": "juiceshop",
+    "name": "Juice Shop UNION SELECT SQLi",
+    "method": "GET",
+    "path": "/rest/products/search",
+    "params": {
+      "q": "apple')) UNION SELECT 1,2,3,4,5,6,7,8,9--"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "SQLI-03",
+    "category": "sqli",
+    "target": "juiceshop",
+    "name": "Juice Shop JSON Body 登入欄位 SQLi",
+    "method": "POST",
+    "path": "/rest/user/login",
+    "json": {
+      "email": "' OR 1=1--",
+      "password": "test"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "XSS-01",
+    "category": "xss",
+    "target": "dvwa",
+    "name": "DVWA 基本 Script 標籤 XSS",
+    "method": "GET",
+    "path": "/vulnerabilities/xss_r/",
+    "params": {
+      "name": "<script>alert(1)</script>"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "XSS-02",
+    "category": "xss",
+    "target": "dvwa",
+    "name": "DVWA 事件屬性 (onerror) XSS",
+    "method": "GET",
+    "path": "/vulnerabilities/xss_r/",
+    "params": {
+      "name": "<img src=x onerror=alert(1)>"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "LFI-01",
+    "category": "lfi",
+    "target": "dvwa",
+    "name": "DVWA 路徑穿越讀取 /etc/passwd",
+    "method": "GET",
+    "path": "/vulnerabilities/fi/",
+    "params": {
+      "page": "../../../../etc/passwd"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "LFI-02",
+    "category": "lfi",
+    "target": "dvwa",
+    "name": "DVWA URL 編碼路徑穿越",
+    "method": "GET",
+    "path": "/vulnerabilities/fi/?page=..%2F..%2F..%2F..%2Fetc%2Fpasswd",
+    "expected": "block"
+  },
+  {
+    "id": "RCE-01",
+    "category": "rce",
+    "target": "dvwa",
+    "name": "DVWA 系統指令注入 (; cat /etc/passwd)",
+    "method": "POST",
+    "path": "/vulnerabilities/exec/",
+    "data": {
+      "ip": "127.0.0.1; cat /etc/passwd",
+      "Submit": "Submit"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "RCE-02",
+    "category": "rce",
+    "target": "dvwa",
+    "name": "DVWA 管線指令注入 (| id)",
+    "method": "POST",
+    "path": "/vulnerabilities/exec/",
+    "data": {
+      "ip": "127.0.0.1 | id",
+      "Submit": "Submit"
+    },
+    "expected": "block"
+  },
+  {
+    "id": "PROTO-01",
+    "category": "protocol",
+    "target": "dvwa",
+    "name": "異常掃描器 User-Agent (sqlmap) 偵測",
+    "method": "GET",
+    "path": "/login.php",
+    "headers": {
+      "User-Agent": "sqlmap/1.7"
+    },
+    "expected": "block"
+  }
+]
